@@ -2,7 +2,7 @@
 min dpm client version: 1.0.0
 metadata:
   id: VSoft.DUnitX
-  version: 2.0.0
+  version: 2.0.1
   description: Delphi Unit Testing Framework
   authors:
     - Vincent Parrett
@@ -33,8 +33,13 @@ templates:
   - name: default
     source:
       - src: ./LICENSE.txt
+      - src: ./source/DUnitX.Loggers.Console.Rich.pas
+        copyToLib: true
       - src: ./source/*.pas
+        exclude:
+          - ./Source/DUnitX.Loggers.Console.Rich.pas
       - src: ./source/*.inc
+        copyToLib: true
       - src: ./packages/$packageSource$/*.dpk
       - src: ./packages/$packageSource$/*.dproj
     build:
