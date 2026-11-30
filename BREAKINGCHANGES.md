@@ -3,7 +3,7 @@ Breaking Changes
 
 Changes in behaviour that can make an existing test suite report differently after an upgrade.
 
-Next major version
+DUnitX version 2.x
 ------------------
 
 ### `[TestCase]` names its cases from their values; `[NamedTestCase]` takes a name (#532)

@@ -4,6 +4,17 @@ DUnitX Overview
 DUnitX is a new test framework, taking ideas from DUnit, NUnit and other test frameworks. It is designed to work with Delphi XE2 or later, it makes use of language/RTL features that are not available in older versions of Delphi.
 
 
+Upgrading to 2.0
+================
+
+Version 2.0 changes some behaviour, so an existing test suite can report differently after an upgrade. For example, `[TestCase]` names its cases from their values, `[TestCase]` data that does not convert now errors the test, and `--run` matches whole name segments. Read [BREAKINGCHANGES.md](BREAKINGCHANGES.md) before you upgrade.
+
+New in 2.0:
+
+ * Fixtures can run in parallel (`-m:x`, Delphi 11 or later).
+ * An optional rich console logger, `TDUnitXRichConsoleLogger` (Delphi XE3 or later). It shows what each worker thread is running, a progress bar with live pass/fail counts, and a failure report at the end. It uses the VSoft.AnsiConsole DPM package, so it is not part of the runtime packages. See [Docs/Rich-Console.md](Docs/Rich-Console.md).
+
+
 DUnitX Features
 ===============
 
@@ -28,9 +39,7 @@ DUnitX Planned Features
 This is far from a complete list, but a few planned features are listed here to help indicate future direction.
 
  * ~~GUI Test Runner~~ - Use [TestInsight](https://bitbucket.org/sglienke/testinsight/wiki/Home)
- * Multi-threaded tests - the ability to have test fixtures run in their own
-  threads.
- * Remote logging - Simple way to run tests on remote machines (just an idea at this point) 
+ * ~~Multi-threaded tests~~ - done.
  * Data driven test cases - the ability to provide a test method with a data source and test each entry in the data source. The data source will be virtualised so it can be anything (text file, db table etc).
 
 Tips and Tricks

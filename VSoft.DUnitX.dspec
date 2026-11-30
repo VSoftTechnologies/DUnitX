@@ -2,13 +2,13 @@
 min dpm client version: 1.0.0
 metadata:
   id: VSoft.DUnitX
-  version: 0.5.1
+  version: 2.0.0
   description: Delphi Unit Testing Framework
   authors:
     - Vincent Parrett
   projectUrl: https://github.com/VSoftTechnologies/DUnitX
   repositoryUrl: https://github.com/VSoftTechnologies/DUnitX
-  repositoryCommit: #HASH#
+  repositoryCommit: 5b606adf63be347ed7215df123f87cd7d3b49a28
   license: Apache-2.0
   copyright: Vincent Parrett and contributors
   tags:
