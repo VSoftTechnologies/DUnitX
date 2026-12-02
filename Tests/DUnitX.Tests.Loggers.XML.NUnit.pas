@@ -61,6 +61,10 @@ type
     //<reason><message> in its test-case; a passed test without one stays a self-closed element
     [Test]
     procedure OnTestingEnds_Writes_The_Message_Of_A_Passed_Test;
+    //By default a test-case is named by the test's name alone; with FullTestNames (--xmlfulltestnames) by its full
+    //name, so that same-named tests of different fixtures stay apart in a reader that identifies tests by name
+    [Test]
+    procedure OnTestingEnds_Names_Test_Cases_By_Full_Name_When_Asked;
   end;
 
   [TestFixture]
@@ -623,6 +627,75 @@ begin
     stream.Free;
     noCategories.Free;
   end;
+end;
+
+procedure TDUnitX_LoggerXMLNUnitTests.OnTestingEnds_Names_Test_Cases_By_Full_Name_When_Asked;
+
+  function WriteXML(const AFullTestNames : boolean) : string;
+  var
+    logger : TDUnitXXMLNUnitLogger;
+    loggerIntf : ITestLogger;
+    stream : TStringStream;
+    noCategories : TList<string>;
+    mockFixture : TMock<ITestFixtureInfo>;
+    mockTest : TMock<ITestInfo>;
+    mockPass : TMock<ITestResult>;
+    runResults : TDUnitXRunResults;
+    runResultsIntf : IRunResults;
+    context : ITestExecuteContext;
+    fixtureResult : IFixtureResult;
+  begin
+    noCategories := TList<string>.Create;
+    stream := TStringStream.Create('', TEncoding.UTF8);
+    try
+      mockFixture := TMock<ITestFixtureInfo>.Create;
+      mockFixture.Setup.WillReturn('NameFixture').When.Name;
+      mockFixture.Setup.WillReturn('My.Namespace').When.NameSpace;
+      mockFixture.Setup.WillReturn('My.Namespace.NameFixture').When.FullName;
+      mockFixture.Setup.WillReturn(TValue.From<TClass>(TStringList)).When.TestClass;
+      mockFixture.Setup.WillReturn(TValue.From<TList<string>>(noCategories)).When.Categories;
+
+      mockTest := TMock<ITestInfo>.Create;
+      mockTest.Setup.WillReturn('SameName').When.Name;
+      mockTest.Setup.WillReturn('My.Namespace.NameFixture.SameName').When.FullName;
+      mockTest.Setup.WillReturn(TValue.From<TList<string>>(noCategories)).When.Categories;
+      mockTest.Setup.WillReturn(mockFixture.InstanceAsValue).When.Fixture;
+
+      mockPass := TMock<ITestResult>.Create;
+      mockPass.Setup.WillReturn(TValue.From<TTestResultType>(TTestResultType.Pass)).When.ResultType;
+      mockPass.Setup.WillReturn(mockTest.InstanceAsValue).When.Test;
+      mockPass.Setup.WillReturn(TValue.From<TTimeSpan>(TTimeSpan.FromMilliseconds(0))).When.Duration;
+      mockPass.Setup.WillReturn('').When.Message;
+      mockPass.Setup.WillReturn('').When.StackTrace;
+
+      runResults := TDUnitXRunResults.Create;
+      runResultsIntf := runResults;
+      context := runResults;
+      fixtureResult := TDUnitXFixtureResult.Create(nil, mockFixture.Instance);
+      context.RecordFixture(fixtureResult);
+      context.RecordResult(fixtureResult, mockPass.Instance);
+      context.RollupResults;
+
+      logger := TDUnitXXMLNUnitLogger.Create(stream);
+      loggerIntf := logger;
+      logger.FullTestNames := AFullTestNames;
+      loggerIntf.OnTestingEnds(runResultsIntf);
+      result := stream.DataString;
+    finally
+      loggerIntf := nil;
+      stream.Free;
+      noCategories.Free;
+    end;
+  end;
+
+var
+  xml : string;
+begin
+  xml := WriteXML(false);
+  Assert.Contains(xml, '<test-case name="SameName"', False, 'by default, the test''s name: ' + xml);
+
+  xml := WriteXML(true);
+  Assert.Contains(xml, '<test-case name="My.Namespace.NameFixture.SameName"', False, 'with FullTestNames, its full name: ' + xml);
 end;
 
 procedure TDUnitX_LoggerTextTests.Issue_List_Keeps_Names_With_Equals_And_Empty_Messages;
