@@ -66,6 +66,13 @@ begin
       TDUnitX.Options.XMLOutputFile := value;
     end);
 
+  def := TOptionsRegistry.RegisterOption<boolean>('xmlfulltestnames', 'xfn', 'The NUnit XML names each test-case by its full name (namespace, fixture and test)',
+    procedure(value : boolean)
+    begin
+      TDUnitX.Options.XMLFullTestNames := value;
+    end);
+  def.HasValue := false;
+
   TOptionsRegistry.RegisterOption<string>('runlist', 'rl', 'Specify the name of a file which lists the tests to run.',
     procedure(value : string)
     begin

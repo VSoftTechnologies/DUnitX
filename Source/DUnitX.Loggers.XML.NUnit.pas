@@ -44,6 +44,7 @@ type
     FOwnsStream : boolean;
     FIndent : integer;
     FFormatSettings : TFormatSettings;
+    FFullTestNames : boolean;
   protected
     procedure Indent;
     procedure Outdent;
@@ -62,6 +63,10 @@ type
   public
     constructor Create(const AOutputStream : TStream; const AOwnsStream : boolean = false);
     destructor Destroy; override;
+    //Each test-case is named by the test's full name (namespace, fixture and test), as NUnit does, instead of the
+    //test's name alone, so that a report reader that identifies tests by name tells apart same-named tests of
+    //different fixtures.  Defaults to TDUnitX.Options.XMLFullTestNames (--xmlfulltestnames)
+    property FullTestNames : boolean read FFullTestNames write FFullTestNames;
   end;
 
   TDUnitXXMLNUnitFileLogger = class(TDUnitXXMLNUnitLogger)
@@ -85,6 +90,7 @@ begin
   FFormatSettings := TFormatSettings.Create;
   FFormatSettings.ThousandSeparator := ',';
   FFormatSettings.DecimalSeparator := '.';
+  FFullTestNames := TDUnitX.Options.XMLFullTestNames;
   FOutputStream := AOutputStream;
   FOwnsStream := AOwnsStream;
 
@@ -310,7 +316,10 @@ begin
     else
       sSuccess := '';
 
-    sName := EscapeForXML(testResult.Test.Name);
+    if FFullTestNames then
+      sName := EscapeForXML(testResult.Test.FullName)
+    else
+      sName := EscapeForXML(testResult.Test.Name);
     sExecuted := EscapeForXML(sExecuted);
     sResult := EscapeForXML(sResult);
     sTime := EscapeForXML(sTime);

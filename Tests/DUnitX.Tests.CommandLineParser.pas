@@ -108,6 +108,9 @@ type
     procedure DontShowIgnored_Uses_Its_Value;
 
     [Test]
+    procedure XmlFullTestNames_Uses_Its_Value;
+
+    [Test]
     procedure FailOnNoTests_Gives_A_Run_With_No_Tests_A_Non_Zero_Exit_Code;
 
     [Test]
@@ -626,6 +629,34 @@ begin
   finally
     sList.Free;
     TDUnitX.Options.DontShowIgnored := oldValue;
+  end;
+end;
+
+procedure TCommandLineParserTests.XmlFullTestNames_Uses_Its_Value;
+var
+  sList : TStringList;
+  parseResult : ICommandLineParseResult;
+  oldValue : boolean;
+begin
+  oldValue := TDUnitX.Options.XMLFullTestNames;
+  sList := TStringList.Create;
+  try
+    RegisterOptions;
+
+    TDUnitX.Options.XMLFullTestNames := false;
+    sList.Add('--xmlfulltestnames');
+    parseResult := TOptionsRegistry.Parse(sList);
+    Assert.IsFalse(parseResult.HasErrors, parseResult.ErrorText);
+    Assert.IsTrue(TDUnitX.Options.XMLFullTestNames, '--xmlfulltestnames');
+
+    sList.Clear;
+    sList.Add('-xfn:false');
+    parseResult := TOptionsRegistry.Parse(sList);
+    Assert.IsFalse(parseResult.HasErrors, parseResult.ErrorText);
+    Assert.IsFalse(TDUnitX.Options.XMLFullTestNames, '-xfn:false');
+  finally
+    sList.Free;
+    TDUnitX.Options.XMLFullTestNames := oldValue;
   end;
 end;
 
