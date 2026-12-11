@@ -303,7 +303,8 @@ begin
     begin
       fixtureRes := FChildren[0];
 
-      FNameSpace := FNameSpace + '.' + FName;
+      //The child's namespace: if the child was reduced itself, it already holds the level that collapsed
+      FNameSpace := fixtureRes.Namespace;
       FName := fixtureRes.Name;
 
       FFixture := fixtureRes.Fixture;
