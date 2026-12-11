@@ -70,6 +70,9 @@ type
     procedure NUnit3_Writes_The_Results_Of_The_Test_Cases;
     [Test]
     procedure NUnit3_Writes_A_Passing_Run_As_Passed;
+    //Reduce collapsing two levels keeps the full namespace
+    [Test]
+    procedure Reduce_Keeps_The_Full_Namespace_Across_Two_Levels;
   end;
 
   [TestFixture]
@@ -889,6 +892,45 @@ begin
   finally
     run.Free;
   end;
+end;
+
+procedure TDUnitX_LoggerXMLNUnitTests.Reduce_Keeps_The_Full_Namespace_Across_Two_Levels;
+
+  function MockFixture(const ANameSpace : string; const AName : string) : TMock<ITestFixtureInfo>;
+  begin
+    Result := TMock<ITestFixtureInfo>.Create;
+    Result.Setup.WillReturn(ANameSpace).When.NameSpace;
+    Result.Setup.WillReturn(AName).When.Name;
+    Result.Setup.WillReturn(TValue.From<TClass>(TObject)).When.TestClass;
+  end;
+
+var
+  infoA, infoB, infoC, infoD, infoE, infoF : TMock<ITestFixtureInfo>;
+  resA, resB, resC, resD : IFixtureResult;
+  reduced : IFixtureResult;
+begin
+  //A > B > C > D, where D holds two fixtures: B and C have one child each and no tests, so both collapse into D
+  infoA := MockFixture('A', 'A');
+  infoB := MockFixture('A', 'B');
+  infoC := MockFixture('A.B', 'C');
+  infoD := MockFixture('A.B.C', 'D');
+  infoE := MockFixture('A.B.C.D', 'E');
+  infoF := MockFixture('A.B.C.D', 'F');
+
+  resA := TDUnitXFixtureResult.Create(nil, infoA.Instance);
+  resB := TDUnitXFixtureResult.Create(resA, infoB.Instance);
+  resC := TDUnitXFixtureResult.Create(resB, infoC.Instance);
+  resD := TDUnitXFixtureResult.Create(resC, infoD.Instance);
+  TDUnitXFixtureResult.Create(resD, infoE.Instance);
+  TDUnitXFixtureResult.Create(resD, infoF.Instance);
+
+  resA.Reduce;
+
+  Assert.AreEqual(1, resA.ChildCount, 'A keeps one child');
+  reduced := resA.Children[0];
+  Assert.AreEqual('D', reduced.Name, 'B and C collapse into D');
+  Assert.AreEqual('A.B.C', reduced.Namespace, 'the collapsed node keeps every level of its namespace');
+  Assert.AreEqual(2, reduced.ChildCount, 'D''s two fixtures stay below it');
 end;
 
 procedure TDUnitX_LoggerTextTests.Issue_List_Keeps_Names_With_Equals_And_Empty_Messages;
