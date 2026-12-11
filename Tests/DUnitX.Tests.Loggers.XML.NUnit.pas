@@ -61,6 +61,15 @@ type
     //<reason><message> in its test-case; a passed test without one stays a self-closed element
     [Test]
     procedure OnTestingEnds_Writes_The_Message_Of_A_Passed_Test;
+    //Without a format the logger writes NUnit 2.x, as it always has
+    [Test]
+    procedure Default_Format_Is_NUnit2;
+    [Test]
+    procedure NUnit3_Writes_A_Test_Run_With_Counts;
+    [Test]
+    procedure NUnit3_Writes_The_Results_Of_The_Test_Cases;
+    [Test]
+    procedure NUnit3_Writes_A_Passing_Run_As_Passed;
   end;
 
   [TestFixture]
@@ -622,6 +631,263 @@ begin
     logger := nil;
     stream.Free;
     noCategories.Free;
+  end;
+end;
+
+type
+  //The mocks of one fixture's test results, kept alive while the logger writes them
+  TNUnitTestRun = class
+  private
+    FCategories : TList<string>;
+    FTestCategories : TList<string>;
+    FMockFixture : TMock<ITestFixtureInfo>;
+    FMockTests : TArray<TMock<ITestInfo>>;
+    FMockResults : TArray<TMock<ITestResult>>;
+    FRunResults : IRunResults;
+    FContext : ITestExecuteContext;
+    FFixtureResult : IFixtureResult;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    procedure AddResult(const AName : string; const AResultType : TTestResultType; const AMessage : string);
+    //The XML the logger writes in the format for the results added
+    function WriteXML(const AFormat : TDUnitXNUnitFormat) : string; overload;
+    function WriteXML : string; overload;
+  end;
+
+constructor TNUnitTestRun.Create;
+var
+  runResults : TDUnitXRunResults;
+begin
+  inherited Create;
+  FCategories := TList<string>.Create;
+  FTestCategories := TList<string>.Create;
+  FTestCategories.Add('Slow & Steady');
+  FMockFixture := TMock<ITestFixtureInfo>.Create;
+  FMockFixture.Setup.WillReturn('AFixture').When.Name;
+  FMockFixture.Setup.WillReturn('My.Namespace').When.NameSpace;
+  FMockFixture.Setup.WillReturn('My.Namespace.AFixture').When.FullName;
+  FMockFixture.Setup.WillReturn('').When.Description;
+  FMockFixture.Setup.WillReturn(TValue.From<TClass>(TStringList)).When.TestClass;
+  FMockFixture.Setup.WillReturn(TValue.From<TList<string>>(FCategories)).When.Categories;
+
+  runResults := TDUnitXRunResults.Create;
+  FRunResults := runResults;
+  FContext := runResults;
+  FFixtureResult := TDUnitXFixtureResult.Create(nil, FMockFixture.Instance);
+  FContext.RecordFixture(FFixtureResult);
+end;
+
+destructor TNUnitTestRun.Destroy;
+begin
+  FFixtureResult := nil;
+  FContext := nil;
+  FRunResults := nil;
+  FMockResults := nil;
+  FMockTests := nil;
+  FTestCategories.Free;
+  FCategories.Free;
+  inherited;
+end;
+
+procedure TNUnitTestRun.AddResult(const AName : string; const AResultType : TTestResultType; const AMessage : string);
+var
+  mockTest : TMock<ITestInfo>;
+  mockResult : TMock<ITestResult>;
+begin
+  mockTest := TMock<ITestInfo>.Create;
+  mockTest.Setup.WillReturn(AName).When.Name;
+  mockTest.Setup.WillReturn(AName).When.MethodName;
+  mockTest.Setup.WillReturn('My.Namespace.AFixture.' + AName).When.FullName;
+  if AResultType = TTestResultType.Failure then
+    mockTest.Setup.WillReturn(TValue.From<TList<string>>(FTestCategories)).When.Categories
+  else
+    mockTest.Setup.WillReturn(TValue.From<TList<string>>(FCategories)).When.Categories;
+  mockTest.Setup.WillReturn(FMockFixture.InstanceAsValue).When.Fixture;
+
+  mockResult := TMock<ITestResult>.Create;
+  mockResult.Setup.WillReturn(TValue.From<TTestResultType>(AResultType)).When.ResultType;
+  mockResult.Setup.WillReturn(mockTest.InstanceAsValue).When.Test;
+  mockResult.Setup.WillReturn(TValue.From<TDateTime>(EncodeDateTime(2026, 12, 11, 8, 9, 9, 0))).When.StartTime;
+  mockResult.Setup.WillReturn(TValue.From<TDateTime>(EncodeDateTime(2026, 12, 11, 8, 9, 9, 250))).When.FinishTime;
+  mockResult.Setup.WillReturn(TValue.From<TTimeSpan>(TTimeSpan.FromMilliseconds(250))).When.Duration;
+  mockResult.Setup.WillReturn(AMessage).When.Message;
+  mockResult.Setup.WillReturn('stack of ' + AName).When.StackTrace;
+
+  SetLength(FMockTests, Length(FMockTests) + 1);
+  FMockTests[High(FMockTests)] := mockTest;
+  SetLength(FMockResults, Length(FMockResults) + 1);
+  FMockResults[High(FMockResults)] := mockResult;
+  FContext.RecordResult(FFixtureResult, mockResult.Instance);
+end;
+
+function TNUnitTestRun.WriteXML(const AFormat : TDUnitXNUnitFormat) : string;
+var
+  logger : ITestLogger;
+  stream : TStringStream;
+begin
+  FContext.RollupResults;
+  stream := TStringStream.Create('', TEncoding.UTF8);
+  try
+    logger := TDUnitXXMLNUnitLogger.Create(stream, false, AFormat);
+    logger.OnTestingEnds(FRunResults);
+    logger := nil;
+    Result := stream.DataString;
+  finally
+    stream.Free;
+  end;
+end;
+
+function TNUnitTestRun.WriteXML : string;
+var
+  logger : ITestLogger;
+  stream : TStringStream;
+begin
+  FContext.RollupResults;
+  stream := TStringStream.Create('', TEncoding.UTF8);
+  try
+    logger := TDUnitXXMLNUnitLogger.Create(stream);
+    logger.OnTestingEnds(FRunResults);
+    logger := nil;
+    Result := stream.DataString;
+  finally
+    stream.Free;
+  end;
+end;
+
+//The start tag of the element whose start begins with AStartOfTag
+function StartTagOf(const AXml : string; const AStartOfTag : string) : string;
+begin
+  Result := Copy(AXml, Pos(AStartOfTag, AXml), MaxInt);
+  Result := Copy(Result, 1, Pos('>', Result));
+end;
+
+procedure TDUnitX_LoggerXMLNUnitTests.Default_Format_Is_NUnit2;
+var
+  run : TNUnitTestRun;
+  stream : TStringStream;
+  logger : TDUnitXXMLNUnitLogger;
+  xml : string;
+begin
+  stream := TStringStream.Create('', TEncoding.UTF8);
+  logger := TDUnitXXMLNUnitLogger.Create(stream);
+  try
+    Assert.AreEqual(Ord(TDUnitXNUnitFormat.NUnit2), Ord(logger.NUnitFormat));
+  finally
+    logger.Free;
+    stream.Free;
+  end;
+
+  run := TNUnitTestRun.Create;
+  try
+    run.AddResult('APass', TTestResultType.Pass, '');
+    xml := run.WriteXML;
+    Assert.Contains(xml, '<test-results ');
+    Assert.DoesNotContain(xml, '<test-run ');
+  finally
+    run.Free;
+  end;
+end;
+
+procedure TDUnitX_LoggerXMLNUnitTests.NUnit3_Writes_A_Test_Run_With_Counts;
+var
+  run : TNUnitTestRun;
+  xml : string;
+  tag : string;
+begin
+  run := TNUnitTestRun.Create;
+  try
+    run.AddResult('APass', TTestResultType.Pass, '');
+    run.AddResult('AFailure', TTestResultType.Failure, 'failure message');
+    run.AddResult('AnError', TTestResultType.Error, 'error message');
+    run.AddResult('AnIgnored', TTestResultType.Ignored, 'ignored reason');
+    run.AddResult('ALeak', TTestResultType.MemoryLeak, 'leak message');
+    xml := run.WriteXML(TDUnitXNUnitFormat.NUnit3);
+
+    Assert.DoesNotContain(xml, '<test-results ');
+    tag := StartTagOf(xml, '<test-run ');
+    Assert.Contains(tag, 'testcasecount="5" result="Failed"', False, tag);
+    Assert.Contains(tag, 'total="5" passed="1" failed="3" warnings="0" inconclusive="0" skipped="1"', False, tag);
+    Assert.Contains(xml, '</test-run>');
+
+    tag := StartTagOf(xml, '<test-suite type="Assembly"');
+    Assert.Contains(tag, 'result="Failed" site="Child"', False, tag);
+
+    tag := StartTagOf(xml, '<test-suite type="TestFixture"');
+    Assert.Contains(tag, 'name="AFixture" fullname="My.Namespace.AFixture" classname="My.Namespace.AFixture"', False, tag);
+    Assert.Contains(tag, 'testcasecount="5" result="Failed" site="Child"', False, tag);
+  finally
+    run.Free;
+  end;
+end;
+
+procedure TDUnitX_LoggerXMLNUnitTests.NUnit3_Writes_The_Results_Of_The_Test_Cases;
+var
+  run : TNUnitTestRun;
+  xml : string;
+  testCase : string;
+begin
+  run := TNUnitTestRun.Create;
+  try
+    run.AddResult('APass', TTestResultType.Pass, '');
+    run.AddResult('APassWithMessage', TTestResultType.Pass, 'passed with a message');
+    run.AddResult('AFailure', TTestResultType.Failure, 'failure message');
+    run.AddResult('AnError', TTestResultType.Error, 'error message');
+    run.AddResult('AnIgnored', TTestResultType.Ignored, 'ignored reason');
+    xml := run.WriteXML(TDUnitXNUnitFormat.NUnit3);
+
+    testCase := StartTagOf(xml, '<test-case id="0-1002" name="APass"');
+    Assert.Contains(testCase, 'fullname="My.Namespace.AFixture.APass" methodname="APass" classname="My.Namespace.AFixture"', False, testCase);
+    Assert.Contains(testCase, 'runstate="Runnable" result="Passed"', False, testCase);
+    Assert.EndsWith('/>', testCase, False, 'a quiet pass is self-closed: ' + testCase);
+
+    testCase := Copy(xml, Pos('name="APassWithMessage"', xml), MaxInt);
+    testCase := Copy(testCase, 1, Pos('</test-case>', testCase));
+    Assert.Contains(testCase, '<reason>', False, testCase);
+    Assert.Contains(testCase, '<message><![CDATA[passed with a message]]></message>', False, testCase);
+
+    testCase := Copy(xml, Pos('name="AFailure"', xml), MaxInt);
+    testCase := Copy(testCase, 1, Pos('</test-case>', testCase));
+    Assert.Contains(testCase, 'result="Failed" start-time=', False, testCase);
+    Assert.Contains(testCase, '<property name="Category" value="Slow &amp; Steady" />', False, testCase);
+    Assert.Contains(testCase, '<failure>', False, testCase);
+    Assert.Contains(testCase, '<message><![CDATA[failure message]]></message>', False, testCase);
+    Assert.Contains(testCase, '<stack-trace><![CDATA[stack of AFailure]]></stack-trace>', False, testCase);
+    Assert.Contains(testCase, 'duration="0.250000"', False, testCase);
+
+    testCase := StartTagOf(xml, '<test-case id="0-1005" name="AnError"');
+    Assert.Contains(testCase, 'result="Failed" label="Error"', False, testCase);
+
+    testCase := Copy(xml, Pos('name="AnIgnored"', xml), MaxInt);
+    testCase := Copy(testCase, 1, Pos('</test-case>', testCase));
+    Assert.Contains(testCase, 'runstate="Ignored" result="Skipped" label="Ignored"', False, testCase);
+    Assert.Contains(testCase, '<message><![CDATA[ignored reason]]></message>', False, testCase);
+  finally
+    run.Free;
+  end;
+end;
+
+procedure TDUnitX_LoggerXMLNUnitTests.NUnit3_Writes_A_Passing_Run_As_Passed;
+var
+  run : TNUnitTestRun;
+  xml : string;
+  tag : string;
+begin
+  run := TNUnitTestRun.Create;
+  try
+    run.AddResult('APass', TTestResultType.Pass, '');
+    run.AddResult('AnIgnored', TTestResultType.Ignored, '');
+    xml := run.WriteXML(TDUnitXNUnitFormat.NUnit3);
+
+    tag := StartTagOf(xml, '<test-run ');
+    Assert.Contains(tag, 'result="Passed"', False, tag);
+    Assert.DoesNotContain(tag, 'site=', False, tag);
+    Assert.DoesNotContain(xml, '<failure>', False, xml);
+    //An ignored test without a reason has nothing to write inside its test-case
+    tag := StartTagOf(xml, '<test-case id="0-1003" name="AnIgnored"');
+    Assert.EndsWith('/>', tag, False, tag);
+  finally
+    run.Free;
   end;
 end;
 

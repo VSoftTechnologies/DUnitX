@@ -26,7 +26,7 @@ DUnitX Features
  * Console Based Runner
    * optional rich console logger with a live view of parallel runs (see [Docs/Rich-Console.md](Docs/Rich-Console.md))
  * XML Logging
-   * produces output compatible with NUnit (compatible with CI servers like [ContinuaCI](https://www.finalbuilder.com/continua-ci))
+   * produces output compatible with NUnit (compatible with CI servers like [ContinuaCI](https://www.finalbuilder.com/continua-ci)): NUnit 2.x by default, or NUnit 3.x with `TDUnitXXMLNUnitFileLogger.Create(FileName, TDUnitXNUnitFormat.NUnit3)`
    * produces output compatible with JUnit (compatible with [Gitlab CI](https://docs.gitlab.com/ee/ci/unit_test_reports.html))
  * Cross platform currently supporting:
     * Win32,Win64 and OSX Compilers.
