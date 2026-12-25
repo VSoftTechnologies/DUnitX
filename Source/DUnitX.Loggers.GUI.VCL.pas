@@ -793,6 +793,9 @@ begin
 
     ProcessMessagesForNode(ResultNode, Test);
     SetNodeTestResult(ResultNode.TestNode, ResultNode.ImageIndex);
+    //The tests tree does not repaint itself when a node gets its result image,
+    //so without this it shows the results only when the run has ended
+    tvwTests.Invalidate;
     UpdateRootNodeCaption(testResult);
     ParentNode.Expand(False);
     ResultNode.Expand(True);
