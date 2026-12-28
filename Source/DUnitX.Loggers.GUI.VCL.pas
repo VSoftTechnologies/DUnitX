@@ -204,6 +204,7 @@ type
     FTestNodes : TDictionary<string, TTreeNode>;
     FRunning : boolean;
     FFixtureCount : integer;
+    FFailsOnNoAsserts : boolean;
 
     procedure LoadTests;
     procedure BuildTestTreeNode(const FixtureList : ITestFixtureList;
@@ -255,6 +256,12 @@ type
 
     procedure WMLoadTests(var message : TMessage); message WM_LOAD_TESTS;
     procedure Loaded; override;
+  public
+    ///	<summary>
+    ///	  When true (the default), a test that passes without making any assertions is reported as a failure.  Set it
+    ///	  after creating the form and before running the tests.
+    ///	</summary>
+    property FailsOnNoAsserts : boolean read FFailsOnNoAsserts write FFailsOnNoAsserts;
   end;
 
 var
@@ -566,6 +573,7 @@ end;
 
 procedure TGUIVCLTestRunner.FormCreate(Sender : TObject);
 begin
+  FFailsOnNoAsserts := True;
   FTestBookmarkList := TTestBookmarkList.Create;
   FTestNodes := TDictionary<string, TTreeNode>.Create;
 
@@ -588,7 +596,7 @@ end;
 function TGUIVCLTestRunner.NeedRunner : ITestRunner;
 begin
   Result := TDUnitX.CreateRunner([Self, TDUnitXGUIVCLRichEditLogger.Create(rchText, FTestBookmarkList)]);
-  Result.FailsOnNoAsserts := True;
+  Result.FailsOnNoAsserts := FFailsOnNoAsserts;
 end;
 
 procedure TGUIVCLTestRunner.OnBeginTest(const threadId : TThreadID; const Test : ITestInfo);
