@@ -53,6 +53,7 @@ type
     FFormatSettings : TFormatSettings;
     FNUnitFormat : TDUnitXNUnitFormat;
     FNUnit3NextId : integer;
+    FFullTestNames : boolean;
   protected
     procedure Indent;
     procedure Outdent;
@@ -90,6 +91,11 @@ type
     destructor Destroy; override;
 
     property NUnitFormat : TDUnitXNUnitFormat read FNUnitFormat;
+    //NUnit 2.x: each test-case is named by the test's full name (namespace, fixture and test) instead of the test's
+    //name alone, so that a report reader that identifies tests by name tells apart same-named tests of different
+    //fixtures.  NUnit 3.x always writes both, as name and fullname.  Defaults to TDUnitX.Options.XMLFullTestNames
+    //(--xmlfulltestnames)
+    property FullTestNames : boolean read FFullTestNames write FFullTestNames;
   end;
 
   TDUnitXXMLNUnitFileLogger = class(TDUnitXXMLNUnitLogger)
@@ -197,6 +203,7 @@ begin
   FFormatSettings := TFormatSettings.Create;
   FFormatSettings.ThousandSeparator := ',';
   FFormatSettings.DecimalSeparator := '.';
+  FFullTestNames := TDUnitX.Options.XMLFullTestNames;
   FOutputStream := AOutputStream;
   FOwnsStream := AOwnsStream;
   FNUnitFormat := ANUnitFormat;
@@ -434,7 +441,10 @@ begin
     else
       sSuccess := '';
 
-    sName := EscapeForXML(testResult.Test.Name);
+    if FFullTestNames then
+      sName := EscapeForXML(testResult.Test.FullName)
+    else
+      sName := EscapeForXML(testResult.Test.Name);
     sExecuted := EscapeForXML(sExecuted);
     sResult := EscapeForXML(sResult);
     sTime := EscapeForXML(sTime);
